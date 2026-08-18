@@ -17,36 +17,31 @@ $current_user = $_SESSION['user'];
 // Обновляем время последней активности
 $conn->query("UPDATE users SET last_active=NOW() WHERE name='$current_user'");
 
-// Получаем список пользователей, исключая текущего
-$result_users = $conn->query("SELECT * FROM users ORDER BY name ASC");
+// Оптимизированный запрос: получаем всех пользователей и количество непрочитанных для текущего пользователя за один раз
+$current_user_escaped = $conn->real_escape_string($current_user);
+$query = "
+    SELECT u.id, u.name, u.last_active, u.status, u.in_archive,
+           COUNT(m.id) AS unread
+    FROM users u
+    LEFT JOIN messages m ON m.sender_id = u.id 
+                         AND m.receiver_id = (SELECT id FROM users WHERE name = '$current_user_escaped')
+                         AND m.read_status = 0
+    GROUP BY u.id
+    ORDER BY u.name ASC
+";
+$result_users = $conn->query($query);
 
-$users_data = array();
-
+$users_data = [];
 if ($result_users) {
     while ($user = $result_users->fetch_assoc()) {
-        $user_id = (int)$user['id'];
-        $current_user_escaped = $conn->real_escape_string($current_user);
-        // Количество непрочитанных сообщений
-        $res_unread = $conn->query(
-            "SELECT COUNT(*) as cnt FROM messages WHERE sender_id=$user_id AND receiver_id=(SELECT id FROM users WHERE name='$current_user_escaped') AND read_status=0"
-        );
-        $count_row = $res_unread ? $res_unread->fetch_assoc() : array('cnt' => 0);
-        $last_active = $user['last_active']; // время последней активности
-        $status = $user['status']; // получаем статус пользователя
-		$in_archive = $user['in_archive'];
-
-        $users_data[] = array(
-            'id' => $user_id,
+        $users_data[] = [
+            'id' => (int)$user['id'],
             'name' => $user['name'],
-            'unread' => (int)$count_row['cnt'],
-            'last_active' => $last_active,
-            'status' => $status,
-			'in_archive' => $in_archive,
-        );
-
-        if ($res_unread) {
-            $res_unread->free();
-        }
+            'unread' => (int)$user['unread'],
+            'last_active' => $user['last_active'],
+            'status' => $user['status'],
+            'in_archive' => $user['in_archive']
+        ];
     }
     $result_users->free();
 }

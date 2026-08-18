@@ -21,6 +21,7 @@ if (!isset($_GET['user_id'])) {
 
 $other_user_id = (int) $_GET['user_id'];
 
+
 // Получение ID текущего пользователя
 $result_current = $conn->query("SELECT * FROM users WHERE name='" . $conn->real_escape_string($current_user) . "'");
 $current_user_row = $result_current->fetch_assoc();
@@ -52,8 +53,14 @@ $messages_result = $conn->query(
 );
 
 // Обновляем статус 'read_status' для входящих сообщений, которые ещё не прочитаны
+// Немедленное обновление статуса (при первом открытии чата)
 if (!isset($_COOKIE['alwNot']) || $_COOKIE['alwNot'] !== '1') {
-	$conn->query("UPDATE messages SET read_status=1 WHERE receiver_id=$current_user_id AND sender_id=$other_user_id AND read_status=0");
+    $updateStmt = $conn->prepare("UPDATE messages SET read_status = 1 WHERE receiver_id = ? AND sender_id = ? AND read_status = 0");
+    $updateStmt->bind_param("ii", $current_user_id, $other_user_id);
+    $updateStmt->execute();
+    $updatedRows = $updateStmt->affected_rows;
+    $updateStmt->close();
+    error_log("load_messages: IMMEDIATE update: $updatedRows rows for receiver $current_user_id, sender $other_user_id");
 }
 
 // Получение данных другого пользователя
