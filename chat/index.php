@@ -9,14 +9,22 @@ if ($conn->connect_error) {
 // Проверка cookie и сессии
 if (isset($_COOKIE['username'])) {
     $username = $_COOKIE['username'];
-    $result = $conn->query("SELECT * FROM users WHERE name='$username'");
+    
+    // Подготовленный запрос
+    $stmt = $conn->prepare("SELECT * FROM users WHERE name = ?");
+    $stmt->bind_param("s", $username);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    
     if ($result->num_rows > 0) {
         $_SESSION['user'] = $username;
-        setcookie('username', $username, time() + 3600*24*365*10);
+        setcookie('username', $username, time() + 3600*24*365*10, "/");
     } else {
+        // Удаляем невалидную cookie
+        setcookie('username', '', time() - 3600, "/");
         unset($_COOKIE['username']);
-        setcookie('username', '', time() - 3600);
     }
+    $stmt->close();
 }
 
 // Если пользователь не авторизован, показываем форму
@@ -252,15 +260,28 @@ $current_user = $_SESSION['user'];
 // Остальной код остается без изменений
 // ...
 // Обновление активности
-$conn->query("UPDATE users SET last_active=NOW() WHERE name='$current_user'");
+$stmt = $conn->prepare("UPDATE users SET last_active=NOW() WHERE name=?");
+$stmt->bind_param("s", $current_user);
+$stmt->execute();
+$stmt->close();
 
 // Обработка отправки сообщения "Отправить всем"
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['send_to_all']) && !empty($_POST['broadcast_message'])) {
     $broadcast_message = trim($_POST['broadcast_message']);
     if ($broadcast_message !== '') {
-        $res_users = $conn->query("SELECT id FROM users WHERE name != '$current_user'");
+        $stmt = $conn->prepare("SELECT id FROM users WHERE name != ?");
+		$stmt->bind_param("s", $current_user);
+		$stmt->execute();
+		$res_users = $stmt->get_result();
+		// затем можно использовать $res_users в цикле
+		$stmt->close();
         // Получаем id текущего пользователя
-        $res_current = $conn->query("SELECT id FROM users WHERE name='$current_user'");
+        $stmt_current = $conn->prepare("SELECT id FROM users WHERE name=?");
+		$stmt_current->bind_param("s", $current_user);
+		$stmt_current->execute();
+		$res_current = $stmt_current->get_result();
+		$current_user_id = $res_current->fetch_assoc()['id'];
+		$stmt_current->close();
         $current_user_id = $res_current->fetch_assoc()['id'];
 
         while ($user = $res_users->fetch_assoc()) {
