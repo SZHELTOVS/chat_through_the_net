@@ -6,7 +6,6 @@ if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
 
-// Проверка авторизации
 if (!isset($_SESSION['user'])) {
     header("Location: index.php");
     exit();
@@ -21,19 +20,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_ids']) && isset(
 
     if (!empty($user_ids) && $message_text !== '') {
         // Получение ID текущего пользователя
-        $result_current = $conn->query("SELECT * FROM users WHERE name='" . $conn->real_escape_string($current_user) . "'");
+        $result_current = $conn->query("SELECT id FROM users WHERE name='" . $conn->real_escape_string($current_user) . "'");
         if ($result_current->num_rows === 0) {
             die("Текущий пользователь не найден");
         }
         $current_user_id = $result_current->fetch_assoc()['id'];
 
-        // Вставка сообщений для каждого выбранного пользователя
-        $stmt = $conn->prepare("INSERT INTO messages (sender_id, receiver_id, message) VALUES (?, ?, ?)");
+        // Массовая вставка
+        $values = [];
+        $params = [];
+        $types = '';
         foreach ($user_ids as $uid) {
             $uid_int = (int)$uid;
-            $stmt->bind_param("iis", $current_user_id, $uid_int, $message_text);
-            $stmt->execute();
+            $values[] = "(?, ?, ?)";
+            $types .= "iis";
+            $params[] = $current_user_id;
+            $params[] = $uid_int;
+            $params[] = $message_text;
         }
+        $sql = "INSERT INTO messages (sender_id, receiver_id, message) VALUES " . implode(', ', $values);
+        $stmt = $conn->prepare($sql);
+        $stmt->bind_param($types, ...$params);
+        $stmt->execute();
         $stmt->close();
 
         $success_message = "Сообщение успешно отправлено.";
@@ -42,9 +50,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['user_ids']) && isset(
     }
 }
 
-// Получение всех пользователей для отображения
+// Получение всех пользователей для отображения (без изменений)
 $result_users = $conn->query("SELECT * FROM users WHERE in_archive !='1' ORDER BY name");
 ?>
+
+<!-- HTML-часть остается без изменений (ваш существующий HTML) -->
+<!-- ... -->
 
 <!DOCTYPE html>
 <html lang="ru">

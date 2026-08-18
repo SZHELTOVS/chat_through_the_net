@@ -16,6 +16,11 @@ if (!isset($_SESSION['user'])) {
 
 $current_user = $_SESSION['user'];
 
+if (!isset($_SESSION['user'])) {
+    header("Location: index.php");
+    exit();
+}
+
 // Получение ID текущего пользователя
 $result_current = $conn->query("SELECT * FROM users WHERE name='" . $conn->real_escape_string($current_user) . "'");
 $current_user_row = $result_current->fetch_assoc();

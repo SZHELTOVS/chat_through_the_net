@@ -25,6 +25,7 @@ $res_unread = $conn->query(
      JOIN users u ON m.sender_id = u.id
      WHERE m.receiver_id=$current_user_id AND m.read_status=0 AND m.sender_id != $current_user_id
      ORDER BY m.timestamp ASC"
+     
 );
 
 $messages_text = '';
@@ -62,19 +63,13 @@ while ($row = $res_unread->fetch_assoc()) {
 
 // Получаем количество непрочитанных сообщений
 $res_unread_count = $conn->query(
-	"SELECT 
-		id as cnt 
-	FROM 
-		messages
-	WHERE 
-		receiver_id = $current_user_id
-	ORDER BY 
-		timestamp DESC
-	LIMIT 1;
-	"
+    "SELECT COUNT(*) AS cnt
+     FROM messages
+     WHERE receiver_id = $current_user_id
+    "
 );
 $row = $res_unread_count->fetch_assoc();
-$unread_count = (int)$row['cnt'];
+$unread_count = $row ? (int)$row['cnt'] : 0;
 
 $old_ver = '';
 
