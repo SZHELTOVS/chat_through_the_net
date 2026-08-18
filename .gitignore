@@ -1,2 +1,9 @@
 chat_backups/
 uploads/
+
+chat/generate_messages.php
+chat/generate_users.php
+chat/generate_unread_messages.php
+
+chat/load_test_advanced.php
+chat/load_test_sql.php
