@@ -1,6 +1,6 @@
 <?php
 session_start();
-$conn = new mysqli('localhost', 'root', '', 'messenger_db');
+$conn = new mysqli('p:127.0.0.1', 'root', '', 'messenger_db');
 
 if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
@@ -11,9 +11,7 @@ if (!isset($_SESSION['user'])) {
 }
 
 $current_user = $_SESSION['user'];
-
-// Обновляем время последней активности
-$conn->query("UPDATE users SET last_active=NOW() WHERE name='$current_user'");
+session_write_close();
 
 if (!isset($_GET['user_id'])) {
     die("Пользователь не выбран");

@@ -1,6 +1,6 @@
 <?php
 session_start();
-$conn = new mysqli('localhost', 'root', '', 'messenger_db');
+$conn = new mysqli('p:127.0.0.1', 'root', '', 'messenger_db');
 
 if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
@@ -13,18 +13,25 @@ if (!isset($_SESSION['user'])) {
 }
 
 $current_user = $_SESSION['user'];
-
-// Обновляем время последней активности
-$conn->query("UPDATE users SET last_active=NOW() WHERE name='$current_user'");
+session_write_close();
 
 // Оптимизированный запрос: получаем всех пользователей и количество непрочитанных для текущего пользователя за один раз
 $current_user_escaped = $conn->real_escape_string($current_user);
+
+// Получаем ID один раз, а не в подзапросе
+$stmt = $conn->prepare("SELECT id FROM users WHERE name = ?");
+$stmt->bind_param("s", $current_user_escaped);
+$stmt->execute();
+$current_user_id = (int)$stmt->get_result()->fetch_assoc()['id'];
+$stmt->close();
+
+// Теперь запрос без вложенного SELECT
 $query = "
     SELECT u.id, u.name, u.last_active, u.status, u.in_archive,
            COUNT(m.id) AS unread
     FROM users u
     LEFT JOIN messages m ON m.sender_id = u.id 
-                         AND m.receiver_id = (SELECT id FROM users WHERE name = '$current_user_escaped')
+                         AND m.receiver_id = $current_user_id
                          AND m.read_status = 0
     GROUP BY u.id
     ORDER BY u.name ASC
